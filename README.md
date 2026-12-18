@@ -36,3 +36,21 @@ Sheets      v          v
 - **Declined:** Generate a new version and request approval again.
 - **Maximum attempts:** Stop after three generation attempts and notify the user.
 - **Tracking:** Record the final approval status in Google Sheets.
+
+## Sample Input
+
+| Field | Example |
+|---|---|
+| Topic | Java Programming |
+| Target Audience | Students |
+| Writing Tone | Professional |
+| Key Points | Importance of Java in software development |
+| Call to Action | Share your thoughts |
+
+## Expected Output
+
+- AI-generated LinkedIn post.
+- Email sent for human approval.
+- Regeneration if declined (maximum 3 attempts).
+- LinkedIn publishing after approval.
+- Final status recorded in Google Sheets.
