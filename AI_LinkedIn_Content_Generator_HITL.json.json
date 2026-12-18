@@ -1,0 +1,615 @@
+{
+  "name": "AI LinkedIn Content Generator with HITL",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI LinkedIn Content Generator",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Topic",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Target Audience",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Writing Tone",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Professional"
+                  },
+                  {
+                    "option": "Educational"
+                  },
+                  {
+                    "option": "Informative"
+                  },
+                  {
+                    "option": "Engaging"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Key Points"
+            },
+            {
+              "fieldLabel": "Call to Action"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -240,
+        -48
+      ],
+      "id": "d853821c-6b28-4b61-acc6-1c939a06dc00",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a professional LinkedIn content writer.\n\nCreate a professional LinkedIn post using these details:\n\nTopic: {{ $('On form submission').first().json.Topic }}\n\nTarget Audience: {{ $('On form submission').first().json[\"Target Audience\"] }}\n\nWriting Tone: {{ $('On form submission').first().json[\"Writing Tone\"] }}\n\nKey Points: {{ $('On form submission').first().json[\"Key Points\"] }}\n\nCall to Action: {{ $('On form submission').first().json[\"Call to Action\"] }}\n\nGeneration Attempt: {{ $json.Attempt_Number || $('Edit Fields').first().json.Attempt_Number || 1 }}\n\nRequirements:\n- Start with an interesting hook.\n- Include practical and useful insights.\n- Use short, readable paragraphs.\n- Add 3–5 relevant hashtags.\n- Keep it between 150 and 250 words.\n- For attempts after the first, create a fresh and substantially different version.\n- Use a different opening hook and wording for each regenerated post.\n- Preserve the original topic, audience, tone, key points, and call to action.\n- Return only the LinkedIn post. Do not include explanations or notes.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        96,
+        -32
+      ],
+      "id": "56e32649-bdc6-4577-ab8a-92ecb9e361dd",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        112
+      ],
+      "id": "3066a713-0655-4f4d-be17-6171e4eb51be",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "YOUR_EMAIL_ADDRESS",
+        "subject": "Approval Required: AI LinkedIn Post",
+        "message": "=<h2>AI-Generated LinkedIn Post</h2>\n\n<p>Please review the AI-generated LinkedIn post below:</p>\n\n<div>\n{{ $('Basic LLM Chain').last().json.text }}\n</div>\n\n<p>Please choose one of the options below:</p>",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        400,
+        -32
+      ],
+      "id": "b27fe01e-b1a3-4e5e-a0bb-e6fcbb729031",
+      "name": "Send message and wait for response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e6211f6f-ba53-4bf7-9235-e59e3e6134e3",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        576,
+        0
+      ],
+      "id": "06956893-80c9-498d-99b2-8dc7142da302",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "person": "YOUR_LINKEDIN_PERSON_ID",
+        "text": "={{ $('Basic LLM Chain').last().json.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -96
+      ],
+      "id": "c72bcbdb-1187-49e3-8c10-5a43c4932104",
+      "name": "Create a post"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "AI LinkedIn Post Tracker",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_TAB_URL"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Topic": "={{ $('On form submission').first().json.Topic }}",
+            "Target_Audience": "={{ $('On form submission').first().json[\"Target Audience\"] }}",
+            "Generated_Post": "={{ $('Basic LLM Chain').last().json.text }}",
+            "Approval_Status": "Approved",
+            "Submitted_At": "={{ $('On form submission').first().json.submittedAt }}",
+            "Request_ID": "={{ $('Edit Fields').first().json.Request_ID }}",
+            "Attempt_Number": "={{ $('Increment Attempt').isExecuted ? $('Increment Attempt').last().json.Attempt_Number : $('Edit Fields').first().json.Attempt_Number }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Topic",
+              "displayName": "Topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Target_Audience",
+              "displayName": "Target_Audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Generated_Post",
+              "displayName": "Generated_Post",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Approval_Status",
+              "displayName": "Approval_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Submitted_At",
+              "displayName": "Submitted_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Request_ID",
+              "displayName": "Request_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Attempt_Number",
+              "displayName": "Attempt_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        -80
+      ],
+      "id": "304c4d9c-30d9-40a2-aca5-2ab81c89f977",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "923e7297-5971-401e-9797-33f227186669",
+              "name": "Request_ID",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "f7c76d62-b7a3-4d60-b4aa-95657d9c505e",
+              "name": "Attempt_Number",
+              "value": 1,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -80,
+        -32
+      ],
+      "id": "048a1314-d027-4016-87f8-7e3a4dbace35",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8a65a679-9520-439a-906c-b5adb8ea6e53",
+              "leftValue": "={{ Number($('Increment Attempt').isExecuted ? $('Increment Attempt').last().json.Attempt_Number : $('Edit Fields').first().json.Attempt_Number) }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        768,
+        112
+      ],
+      "id": "74e373ad-4769-4075-a35a-b681ec97c5f6",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8d69642f-d9fd-495f-a5ed-a0d92d30bfeb",
+              "name": "Attempt_Number",
+              "value": "={{ Number($('Increment Attempt').isExecuted ? $('Increment Attempt').last().json.Attempt_Number : $('Edit Fields').first().json.Attempt_Number) + 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        464,
+        240
+      ],
+      "id": "6dbb9c9f-6e53-411b-9fd5-31f5c5b43242",
+      "name": "Increment Attempt"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL_ADDRESS",
+        "subject": "LinkedIn Post - Maximum Attempts Reached",
+        "message": "Hello,  Your LinkedIn post was declined three times.  The maximum generation limit of 3 attempts has been reached.  No post has been published.  Please submit a new request if you want to generate another LinkedIn post.  Regards, AI LinkedIn Content Generator",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        992,
+        208
+      ],
+      "id": "de7b9956-1542-47f9-bc14-f42ecb31bbe6",
+      "name": "Maximum Attempts Email"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "AI LinkedIn Post Tracker",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_GOOGLE_SHEET_TAB_URL"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Topic": "={{ $('On form submission').first().json.Topic }}",
+            "Target_Audience": "={{ $('On form submission').first().json[\"Target Audience\"] }}",
+            "Generated_Post": "={{ $('Basic LLM Chain').last().json.text }}",
+            "Approval_Status": "Declined",
+            "Submitted_At": "={{ $('On form submission').first().json.submittedAt }}",
+            "Request_ID": "={{ $('Edit Fields').first().json.Request_ID }}",
+            "Attempt_Number": "3"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Topic",
+              "displayName": "Topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Target_Audience",
+              "displayName": "Target_Audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Generated_Post",
+              "displayName": "Generated_Post",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Approval_Status",
+              "displayName": "Approval_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Submitted_At",
+              "displayName": "Submitted_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Request_ID",
+              "displayName": "Request_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Attempt_Number",
+              "displayName": "Attempt_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1216,
+        208
+      ],
+      "id": "e98d31df-54d4-4fd5-980b-3fe6b55f2344",
+      "name": "Log Declined"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a post": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Increment Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Maximum Attempts Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Attempt": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maximum Attempts Email": {
+      "main": [
+        [
+          {
+            "node": "Log Declined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
